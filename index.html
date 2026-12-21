@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>LOVELY CAT 4K - 러블리 리듬게임</title>
+<style>
+  :root {
+    --accent-a: #f472b6;       /* 메인: 러블리 핑크 */
+    --accent-a-light: #fdf2f8;
+    --accent-b: #c4b5fd;       /* 보조: 소프트 라일락(연보라) */
+    --accent-b-light: #ede9fe;
+    --gold: #fde68a;
+    --bg-dark: #4a2a5e;
+    --panel-bg: rgba(46, 20, 62, 0.56);
+    --panel-border: rgba(255, 255, 255, 0.24);
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: linear-gradient(125deg, #f472b6 0%, #e879f9 45%, #c4b5fd 100%);
+    color: #ffffff;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans KR', sans-serif;
+  }
+
+  #gameCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  /* 인게임 HUD */
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    display: none;
+  }
+
+  .hud-top-left {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .hud-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(46, 20, 62, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(10px);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(46, 20, 62, 0.25);
+    transition: transform 0.12s, background 0.15s;
+  }
+
+  .hud-badge:hover {
+    background: rgba(46, 20, 62, 0.78);
+    transform: translateY(-1px);
+  }
+
+  .hud-top-right {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    text-align: right;
+    pointer-events: auto;
+  }
+
+  .score-box {
+    background: rgba(46, 20, 62, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(10px);
+    border-radius: 16px;
+    padding: 10px 16px;
+    min-width: 140px;
+    margin-bottom: 8px;
+    box-shadow: 0 6px 18px rgba(46, 20, 62, 0.22);
+  }
+
+  .score-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #f5d0fe;
+  }
+
+  .score-value {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    color: #ffffff;
+    text-shadow: 0 2px 8px rgba(244, 114, 182, 0.5);
+  }
+
+  .hud-btn-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  /* 상단 별 게이지 */
+  .star-bar-wrap {
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(320px, 44vw);
+    height: 12px;
+    border-radius: 999px;
+    background: rgba(46, 20, 62, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    overflow: visible;
+  }
+
+  .star-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #fde68a, #f472b6, #c4b5fd);
+    transition: width 0.12s ease-out;
+  }
+
+  .star-icon {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 16px;
+    filter: grayscale(1) opacity(0.5);
+    transition: transform 0.2s, filter 0.2s;
+  }
+
+  .star-icon.lit {
+    filter: grayscale(0) opacity(1) drop-shadow(0 0 6px #fde68a);
+    transform: translate(-50%, -50%) scale(1.22);
+  }
+
+  /* 판정 / 콤보 */
+  #judgeWrap {
+    position: absolute;
+    top: 38%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  #judgeText {
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 900;
+    letter-spacing: 1px;
+    -webkit-text-stroke: 2px #ffffff;
+    paint-order: stroke fill;
+    text-shadow: 0 6px 18px rgba(46, 20, 62, 0.45);
+    opacity: 0;
+    transform: scale(0.8);
+    transition: transform 0.08s ease-out, opacity 0.15s ease-out;
+  }
+
+  #comboText {
+    font-size: clamp(16px, 2.8vw, 24px);
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 0 3px 10px rgba(46, 20, 62, 0.55);
+    margin-top: 2px;
+    opacity: 0;
+  }
+
+  /* 오버레이 공통 */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 2단 곡 선택 화면 (러블리 핑크 → 소프트 라일락) */
+  #startOverlay {
+    background:
+      radial-gradient(circle at 82% 28%, rgba(255, 255, 255, 0.34), transparent 42%),
+      linear-gradient(125deg, #f472b6 0%, #e879f9 45%, #c4b5fd 100%);
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 18px 22px;
+    gap: 14px;
+  }
+
+  .topbar {
+    width: 100%;
+    max-width: 1120px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    text-shadow: 0 3px 12px rgba(46, 20, 62, 0.25);
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pill-btn {
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--panel-border);
+    background: var(--panel-bg);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    transition: transform 0.1s, background 0.15s;
+  }
+
+  .pill-btn:hover {
+    background: rgba(46, 20, 62, 0.72);
+  }
+
+  .pill-btn.active {
+    background: #ffffff;
+    color: #86198f;
+    border-color: #ffffff;
+  }
+
+  .select-grid {
+    width: 100%;
+    max-width: 1120px;
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 16px;
+  }
+
+  .panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 22px;
+    backdrop-filter: blur(16px);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    box-shadow: 0 14px 36px rgba(46, 20, 62, 0.22);
+  }
+
+  .song-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 4px;
+  }
+
+  .song-list::-webkit-scrollbar {
+    width: 6px;
+  }
+  .song-list::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+  }
+
+  .song-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+    transition: transform 0.1s, background 0.15s, border-color 0.15s;
+  }
+
+  .song-item:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .song-item.selected {
+    background: linear-gradient(110deg, rgba(244, 114, 182, 0.45), rgba(196, 181, 253, 0.45));
+    border-color: rgba(255, 255, 255, 0.72);
+    box-shadow: 0 6px 18px rgba(244, 114, 182, 0.28);
+  }
+
+  .song-num {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: rgba(46, 20, 62, 0.55);
+    color: #fdf2f8;
+    flex-shrink: 0;
+  }
+
+  .song-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .song-title {
+    font-size: 14px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .song-sub {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.78);
+    margin-top: 2px;
+  }
+
+  .song-del {
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 15px;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 8px;
+  }
+
+  .song-del:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+  }
+
+  .cover-art {
+    height: 128px;
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background:
+      radial-gradient(circle at 82% 28%, rgba(255, 255, 255, 0.38), transparent 48%),
+      linear-gradient(110deg, #f472b6 0%, #e879f9 48%, #c4b5fd 100%);
+    border: 1px solid rgba(255, 255, 255, 0.42);
+    box-shadow: 0 8px 22px rgba(46, 20, 62, 0.2);
+  }
+
+  .cover-meta {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    color: rgba(255, 255, 255, 0.92);
+  }
+
+  .cover-title {
+    font-size: 22px;
+    font-weight: 900;
+    margin-top: 4px;
+    text-shadow: 0 2px 10px rgba(46, 20, 62, 0.22);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: #f5d0fe;
+    margin: 14px 0 8px;
+  }
+
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .opt-btn {
+    flex: 1;
+    min-width: 58px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.15s;
+  }
+
+  .opt-btn.active {
+    background: #ffffff;
+    color: #86198f;
+    border-color: #ffffff;
+    box-shadow: 0 4px 12px rgba(255, 255, 255, 0.28);
+  }
+
+  .best-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .best-card {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    padding: 10px;
+    text-align: center;
+  }
+
+  .best-val {
+    font-size: 16px;
+    font-weight: 900;
+  }
+
+  .best-lbl {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.78);
+    margin-top: 2px;
+  }
+
+  .start-area {
+    margin-top: auto;
+    padding-top: 14px;
+  }
+
+  .start-neon-btn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    background: linear-gradient(110deg, #f472b6 0%, #c084fc 100%);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(244, 114, 182, 0.45);
+    transition: transform 0.1s, filter 0.15s;
+  }
+
+  .start-neon-btn:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+  }
+
+  .start-neon-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  #statusMsg {
+    font-size: 11px;
+    color: #fde68a;
+    text-align: center;
+    margin-top: 8px;
+    min-height: 15px;
+    font-weight: 700;
+  }
+
+  .hint-text {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.78);
+    text-align: center;
+    margin-top: 4px;
+  }
+
+  /* 결과 화면 */
+  #resultOverlay {
+    display: none;
+    background: rgba(46, 20, 62, 0.62);
+    backdrop-filter: blur(14px);
+    padding: 20px;
+  }
+
+  .result-card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--panel-bg);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 24px;
+    padding: 24px;
+    text-align: center;
+    box-shadow: 0 18px 44px rgba(46, 20, 62, 0.35);
+  }
+
+  .result-rank {
+    font-size: 56px;
+    font-weight: 900;
+    color: #fde68a;
+    text-shadow: 0 4px 18px rgba(244, 114, 182, 0.55);
+    line-height: 1.05;
+  }
+
+  .result-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin: 18px 0;
+  }
+
+  .result-stat {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 10px;
+  }
+
+  @media (max-width: 820px) {
+    #startOverlay {
+      overflow-y: auto;
+      padding: 12px;
+    }
+    .select-grid {
+      grid-template-columns: 1fr;
+    }
+    .song-list {
+      max-height: 220px;
+    }
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<!-- 인게임 HUD -->
+<div id="hud">
+  <div class="hud-top-left">
+    <button class="hud-badge" id="themeBtn">THEME 1 · PINK</button>
+    <button class="hud-badge" id="speedBadge">SPEED x1</button>
+  </div>
+
+  <div class="star-bar-wrap">
+    <div class="star-bar-fill" id="starBarFill"></div>
+    <span class="star-icon" id="star1" style="left: 33%;">⭐</span>
+    <span class="star-icon" id="star2" style="left: 66%;">⭐</span>
+    <span class="star-icon" id="star3" style="left: 98%;">⭐</span>
+  </div>
+
+  <div class="hud-top-right">
+    <div class="score-box">
+      <div class="score-label">SCORE</div>
+      <div class="score-value" id="scoreVal">0</div>
+    </div>
+    <div class="hud-btn-row">
+      <button class="hud-badge" id="restartBtn">↻ 다시</button>
+      <button class="hud-badge" id="backBtn">← 곡선택</button>
+    </div>
+  </div>
+
+  <div id="judgeWrap">
+    <div id="judgeText">PERFECT</div>
+    <div id="comboText">0 COMBO</div>
+  </div>
+</div>
+
+<!-- 곡 선택 화면 -->
+<div id="startOverlay" class="overlay">
+  <div class="topbar">
+    <div class="brand">🐾 LOVELY CAT 4K</div>
+    <div class="topbar-actions">
+      <button class="pill-btn active" id="sortDiffBtn">난이도순</button>
+      <button class="pill-btn" id="sortOrderBtn">원래순서</button>
+      <button class="pill-btn" id="sortNameBtn">이름순</button>
+      <label class="pill-btn" style="background: rgba(255,255,255,0.92); color:#86198f; cursor:pointer;">
+        🎵 음악 첨부
+        <input type="file" id="audioFileInput" accept="audio/*" multiple hidden />
+      </label>
+      <button class="pill-btn" id="clearAllBtn">전체 비우기</button>
+    </div>
+  </div>
+
+  <div class="select-grid">
+    <div class="panel">
+      <div class="song-list" id="songList"></div>
+    </div>
+
+    <div class="panel">
+      <div class="cover-art">
+        <div class="cover-meta" id="coverMeta">4K · 128 BPM · 0:45 · DEMO</div>
+        <div class="cover-title" id="coverTitle">Lovely Demo Beat</div>
+      </div>
+
+      <div class="section-label">DIFFICULTY</div>
+      <div class="btn-group" id="diffGroup">
+        <button class="opt-btn" data-diff="AUTO">자동</button>
+        <button class="opt-btn active" data-diff="E">EASY</button>
+        <button class="opt-btn" data-diff="N">NORMAL</button>
+        <button class="opt-btn" data-diff="H">HARD</button>
+      </div>
+
+      <div class="section-label">SPEED (오락실 표준 x1)</div>
+      <div class="btn-group" id="speedGroup">
+        <button class="opt-btn" data-speed="0.5">x0.5</button>
+        <button class="opt-btn" data-speed="0.75">x0.75</button>
+        <button class="opt-btn active" data-speed="1">x1</button>
+        <button class="opt-btn" data-speed="1.5">x1.5</button>
+        <button class="opt-btn" data-speed="2">x2</button>
+      </div>
+
+      <div class="section-label">MY BEST</div>
+      <div class="best-grid">
+        <div class="best-card">
+          <div class="best-val" id="bestRank">-</div>
+          <div class="best-lbl">랭크</div>
+        </div>
+        <div class="best-card">
+          <div class="best-val" id="bestScore">-</div>
+          <div class="best-lbl">점수</div>
+        </div>
+        <div class="best-card">
+          <div class="best-val">DFKL</div>
+          <div class="best-lbl">키배치</div>
+        </div>
+      </div>
+
+      <div class="start-area">
+        <button class="start-neon-btn" id="startBtn">▶ START</button>
+        <div id="statusMsg"></div>
+        <div class="hint-text">왼손 D·F / 오른손 K·L · ↑↓ 곡 이동 · Enter 시작 · 모바일 터치 지원</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 결과 화면 -->
+<div id="resultOverlay" class="overlay">
+  <div class="result-card">
+    <div class="score-label">RESULT</div>
+    <div class="result-rank" id="resRank">S</div>
+    <div id="resTitle" style="font-size:16px; font-weight:800; margin-top:4px;">Lovely Demo Beat</div>
+    <div class="result-stats">
+      <div class="result-stat">
+        <div class="score-label">SCORE</div>
+        <div class="best-val" id="resScore">0</div>
+      </div>
+      <div class="result-stat">
+        <div class="score-label">MAX COMBO</div>
+        <div class="best-val" id="resCombo">0</div>
+      </div>
+      <div class="result-stat">
+        <div class="score-label">PERFECT / GREAT</div>
+        <div class="best-val" id="resPG">0 / 0</div>
+      </div>
+      <div class="result-stat">
+        <div class="score-label">MISS</div>
+        <div class="best-val" id="resMiss">0</div>
+      </div>
+    </div>
+    <button class="start-neon-btn" id="resCopyBtn" style="margin-bottom: 10px; font-size: 14px; padding: 11px;">📋 게시판 인증 기록 복사</button>
+    <div id="copyMsg" style="font-size: 12px; color: #fde68a; min-height: 16px; margin-bottom: 8px; font-weight: 700;"></div>
+    <div class="btn-group">
+      <button class="opt-btn active" id="resRetryBtn">다시 하기</button>
+      <button class="opt-btn" id="resSelectBtn">곡 선택</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==================== 상수 & 안전 저장소 ====================
+  const LANE_KEYS = ['d', 'f', 'k', 'l'];
+  const LANE_LABELS = ['D', 'F', 'K', 'L'];
+  // 러블리 핑크 → 소프트 라일락 배경에 어울리는 4키 파스텔 팔레트
+  const LANE_COLORS = ['#f472b6', '#fda4af', '#c4b5fd', '#93c5fd'];
+  const LANE_BODY_COLORS = [
+    'rgba(244, 114, 182, 0.45)',
+    'rgba(253, 164, 175, 0.45)',
+    'rgba(196, 181, 253, 0.45)',
+    'rgba(147, 197, 253, 0.45)'
+  ];
+  const JUDGE_WINDOWS = {
+    PERFECT: 0.085,
+    GREAT: 0.145,
+    GOOD: 0.21
+  };
+
+  const BG_THEMES = [
+    { name: 'THEME 1 · PINK', stops: ['#f472b6', '#e879f9', '#d8b4fe', '#c4b5fd'], accentA: '#f472b6', accentB: '#c4b5fd' },
+    { name: 'THEME 2 · MINT', stops: ['#34d399', '#38bdf8', '#818cf8', '#a5b4fc'], accentA: '#34d399', accentB: '#818cf8' },
+    { name: 'THEME 3 · PEACH', stops: ['#fb7185', '#f472b6', '#fda4af', '#fdba74'], accentA: '#fb7185', accentB: '#fdba74' }
+  ];
+
+  // 배포용 고정 곡 목록 (GitHub Pages 등 업로드 시 ./songs/ 폴더에 MP3 파일을 넣고 아래에 추가하세요)
+  const STATIC_SONGS = [
+    { id: 'static-1', title: '5042', bpm: 120, duration: 90, level: 2, url: './songs/5042.mp3' },
+    { id: 'static-2', title: '5059', bpm: 120, duration: 90, level: 2, url: './songs/5059.mp3' },
+    { id: 'static-3', title: '5064', bpm: 122, duration: 90, level: 2, url: './songs/5064.mp3' },
+    { id: 'static-4', title: '5070', bpm: 122, duration: 90, level: 3, url: './songs/5070.mp3' },
+    { id: 'static-5', title: '5107', bpm: 124, duration: 90, level: 3, url: './songs/5107.mp3' },
+    { id: 'static-6', title: '5214', bpm: 124, duration: 90, level: 3, url: './songs/5214.mp3' },
+    { id: 'static-7', title: '10042', bpm: 126, duration: 90, level: 4, url: './songs/10042.mp3' },
+    { id: 'static-8', title: '10044', bpm: 126, duration: 90, level: 4, url: './songs/10044.mp3' },
+    { id: 'static-9', title: '10062', bpm: 128, duration: 90, level: 4, url: './songs/10062.mp3' },
+    { id: 'static-10', title: '10069', bpm: 128, duration: 90, level: 5, url: './songs/10069.mp3' },
+    { id: 'static-11', title: '10086', bpm: 128, duration: 90, level: 5, url: './songs/10086.mp3' },
+    { id: 'static-12', title: '10094', bpm: 130, duration: 90, level: 5, url: './songs/10094.mp3' },
+    { id: 'static-13', title: '11088', bpm: 130, duration: 90, level: 6, url: './songs/11088.mp3' },
+    { id: 'static-14', title: '12000', bpm: 132, duration: 90, level: 6, url: './songs/12000.mp3' },
+    { id: 'static-15', title: '13088', bpm: 132, duration: 90, level: 6, url: './songs/13088.mp3' },
+    { id: 'static-16', title: '18542', bpm: 134, duration: 90, level: 7, url: './songs/18542.mp3' },
+    { id: 'static-17', title: '20000', bpm: 136, duration: 90, level: 7, url: './songs/20000.mp3' },
+    { id: 'static-18', title: '29898', bpm: 138, duration: 90, level: 8, url: './songs/29898.mp3' },
+    { id: 'static-19', title: '30000', bpm: 140, duration: 90, level: 8, url: './songs/30000.mp3' },
+    { id: 'static-20', title: '39999', bpm: 142, duration: 90, level: 9, url: './songs/39999.mp3' }
+  ];
+
+  const memoryRecords = {};
+
+  function safeGetRecord(key) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : (memoryRecords[key] || null);
+    } catch (_) {
+      return memoryRecords[key] || null;
+    }
+  }
+
+  function safeSaveRecord(key, value) {
+    memoryRecords[key] = value;
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {
+      // file:// 등에서 localStorage가 차단된 경우 메모리 기록만 유지
+    }
+  }
+
+  // ==================== IndexedDB (선택적 영구 저장) ====================
+  const DB_NAME = 'LovelyCat4KDB';
+  const STORE_NAME = 'songs';
+
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      try {
+        if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+        const req = window.indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function saveSongToDB(songObj) {
+    openDB().then((db) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put({
+        id: songObj.id,
+        title: songObj.title,
+        bpm: songObj.bpm,
+        duration: songObj.duration,
+        level: songObj.level,
+        order: songObj.order,
+        arrayBuffer: songObj.arrayBuffer || null
+      });
+    }).catch(() => {});
+  }
+
+  function deleteSongFromDB(id) {
+    openDB().then((db) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(id);
+    }).catch(() => {});
+  }
+
+  function clearDB() {
+    openDB().then((db) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).clear();
+    }).catch(() => {});
+  }
+
+  function loadSongsFromDB() {
+    return openDB().then((db) => new Promise((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => resolve([]);
+    })).catch(() => []);
+  }
+
+  // ==================== DOM & 캔버스 상태 ====================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const startOverlay = document.getElementById('startOverlay');
+  const resultOverlay = document.getElementById('resultOverlay');
+  const hud = document.getElementById('hud');
+  const songListEl = document.getElementById('songList');
+  const coverMetaEl = document.getElementById('coverMeta');
+  const coverTitleEl = document.getElementById('coverTitle');
+  const bestRankEl = document.getElementById('bestRank');
+  const bestScoreEl = document.getElementById('bestScore');
+  const statusMsgEl = document.getElementById('statusMsg');
+  const startBtn = document.getElementById('startBtn');
+  const scoreValEl = document.getElementById('scoreVal');
+  const judgeTextEl = document.getElementById('judgeText');
+  const comboTextEl = document.getElementById('comboText');
+  const themeBtn = document.getElementById('themeBtn');
+  const speedBadge = document.getElementById('speedBadge');
+  const starBarFill = document.getElementById('starBarFill');
+  const star1 = document.getElementById('star1');
+  const star2 = document.getElementById('star2');
+  const star3 = document.getElementById('star3');
+
+  let viewW = 1280;
+  let viewH = 720;
+  let audioCtx = null;
+  let currentSource = null;
+  let currentAudioEl = null; // file:// 로컬 더블클릭 재생용 HTMLAudioElement
+  let previewSource = null;
+  let previewAudioEl = null; // file:// 로컬 미리듣기용 HTMLAudioElement
+  let previewToken = 0;
+  let rafId = null;
+
+  let difficultyOpt = 'E'; // 기본 EASY
+  let activeDiff = 'E';
+  let noteSpeed = 1;
+  let sortMode = 'diff';
+  let themeIdx = 0;
+
+  let songs = [];
+  let selectedSongId = null;
+  let playing = false;
+  let countdownTimer = 0; // 시작 전 3·2·1 준비 카운트다운
+  let songStartCtxTime = 0;
+  let songStartPerfTime = 0;
+  let useHtmlAudio = false;
+  let currentSong = null;
+  let notes = [];
+  let lanePressed = [false, false, false, false];
+  let particles = [];
+  let bokeh = [];
+  let floatNotes = [];
+  let eqBars = Array(14).fill(0.18);
+  let eqPhase = 0;
+
+  let score = 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let stats = { perfect: 0, great: 0, good: 0, miss: 0 };
+  let judgeFadeTimer = 0;
+
+  function initBokeh() {
+    bokeh = [];
+    for (let i = 0; i < 28; i++) {
+      bokeh.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 10 + Math.random() * 34,
+        vx: (Math.random() - 0.5) * 0.015,
+        vy: -0.01 - Math.random() * 0.025,
+        alpha: 0.1 + Math.random() * 0.18,
+        heart: i % 5 === 0
+      });
+    }
+    floatNotes = [];
+    const glyphs = ['♪', '♫', '✦', '✧'];
+    for (let i = 0; i < 16; i++) {
+      const side = i % 2 === 0 ? 'left' : 'right';
+      floatNotes.push({
+        side,
+        xOff: 0.04 + Math.random() * 0.18,
+        y: Math.random(),
+        speed: 0.03 + Math.random() * 0.045,
+        size: 16 + Math.random() * 18,
+        alpha: 0.22 + Math.random() * 0.28,
+        sway: Math.random() * Math.PI * 2,
+        glyph: glyphs[i % glyphs.length]
+      });
+    }
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  initBokeh();
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function ensureAudioCtx() {
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    } catch (_) {}
+    return audioCtx;
+  }
+
+  function playHitSfx(type) {
+    const ac = ensureAudioCtx();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type === 'perfect' ? 'sine' : 'triangle';
+      const freq = type === 'perfect' ? 880 : type === 'great' ? 660 : 520;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.4, now + 0.05);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.085);
+    } catch (_) {}
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${r < 10 ? '0' : ''}${r}`;
+  }
+
+  function getSelectedSong() {
+    return songs.find((s) => s.id === selectedSongId) || songs[0] || null;
+  }
+
+  function getSortedSongs() {
+    const copy = [...songs];
+    if (sortMode === 'diff') {
+      copy.sort((a, b) => (a.level - b.level) || (a.bpm - b.bpm));
+    } else if (sortMode === 'name') {
+      copy.sort((a, b) => String(a.title).localeCompare(String(b.title), 'ko'));
+    } else {
+      copy.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    }
+    return copy;
+  }
+
+  function renderSongList() {
+    const list = getSortedSongs();
+    songListEl.innerHTML = '';
+    if (list.length === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'padding: 28px 14px; text-align: center; color: rgba(255,255,255,0.78); font-size: 13px; line-height: 1.6;';
+      empty.textContent = '등록된 곡이 없습니다. 상단의 [🎵 음악 첨부] 버튼을 누르거나 STATIC_SONGS에 곡을 추가해 주세요.';
+      songListEl.appendChild(empty);
+      return;
+    }
+    list.forEach((song, idx) => {
+      const item = document.createElement('div');
+      item.className = 'song-item' + (song.id === selectedSongId ? ' selected' : '');
+
+      const num = document.createElement('div');
+      num.className = 'song-num';
+      num.textContent = String(idx + 1).padStart(2, '0');
+
+      const meta = document.createElement('div');
+      meta.className = 'song-meta';
+      const title = document.createElement('div');
+      title.className = 'song-title';
+      title.textContent = song.title;
+      const sub = document.createElement('div');
+      sub.className = 'song-sub';
+      sub.textContent = `Lv.${song.level} · ${song.bpm} BPM · ${formatTime(song.duration)}`;
+      meta.appendChild(title);
+      meta.appendChild(sub);
+
+      item.appendChild(num);
+      item.appendChild(meta);
+
+      if (!song.url) {
+        const del = document.createElement('button');
+        del.className = 'song-del';
+        del.textContent = '✕';
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (selectedSongId === song.id) stopPreview();
+          songs = songs.filter((s) => s.id !== song.id);
+          deleteSongFromDB(song.id);
+          if (selectedSongId === song.id) {
+            selectedSongId = songs[0]?.id || null;
+          }
+          renderSongList();
+          updateDetail();
+        });
+        item.appendChild(del);
+      }
+
+      item.addEventListener('click', () => {
+        selectedSongId = song.id;
+        renderSongList();
+        updateDetail();
+        previewSong(song);
+      });
+
+      songListEl.appendChild(item);
+    });
+  }
+
+  function updateDetail() {
+    const song = getSelectedSong();
+    if (!song) {
+      coverMetaEl.textContent = '4K · NO SONG';
+      coverTitleEl.textContent = '곡을 추가해 주세요';
+      bestRankEl.textContent = '-';
+      bestScoreEl.textContent = '-';
+      return;
+    }
+    const tag = song.url ? 'STATIC' : 'CUSTOM';
+    coverMetaEl.textContent = `4K · ${song.bpm} BPM · ${formatTime(song.duration)} · ${tag}`;
+    coverTitleEl.textContent = song.title;
+
+    const effDiff = difficultyOpt === 'AUTO'
+      ? (song.level >= 7 ? 'H' : song.level >= 4 ? 'N' : 'E')
+      : difficultyOpt;
+    const rec = safeGetRecord(`best_${song.id}_${effDiff}`);
+    bestRankEl.textContent = rec ? rec.rank : '-';
+    bestScoreEl.textContent = rec ? rec.score.toLocaleString() : '-';
+  }
+
+  function createDemoBuffer(ac, bpm, duration) {
+    const sr = ac.sampleRate;
+    const len = Math.floor(sr * duration);
+    const buf = ac.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    const beatSec = 60 / bpm;
+    const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const beatIdx = Math.floor(t / beatSec);
+      const bt = t - beatIdx * beatSec;
+      const kick = Math.sin(2 * Math.PI * (120 - bt * 260) * bt) * Math.exp(-bt * 18) * 0.45;
+      const noteFreq = scale[beatIdx % scale.length];
+      const synth = Math.sin(2 * Math.PI * noteFreq * t) * Math.exp(-bt * 6) * 0.16;
+      data[i] = Math.max(-0.9, Math.min(0.9, kick + synth));
+    }
+    return buf;
+  }
+
+  function generateChart(song, diff) {
+    const bpm = song.bpm || 120;
+    const duration = song.duration || (song.buffer ? song.buffer.duration : 45);
+    const beatSec = 60 / bpm;
+    const step = diff === 'E' ? beatSec : diff === 'N' ? beatSec / 2 : beatSec / 2;
+    const list = [];
+    // 첫 노트가 트랙 맨 위에서 자연스럽게 내려오도록 최소 3.6초 이후부터 배치
+    let t = Math.max(3.6, 3.4 / noteSpeed + 0.4);
+    let lastLane = -1;
+    let seed = (song.title || 'cat').length * 13 + Math.floor(bpm);
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    while (t < duration - 1.2) {
+      let lane = Math.floor(rand() * 4);
+      if (lane === lastLane) lane = (lane + 1 + Math.floor(rand() * 3)) % 4;
+      lastLane = lane;
+
+      const isLong = rand() < (diff === 'E' ? 0.22 : 0.18);
+      const dur = isLong ? step * 1.5 : 0;
+      list.push({ time: t, lane, duration: dur, hit: false, missed: false, holding: false, holdDone: false });
+
+      if (diff === 'H' && !isLong && rand() < 0.28) {
+        const lane2 = (lane + 2) % 4;
+        list.push({ time: t, lane: lane2, duration: 0, hit: false, missed: false, holding: false, holdDone: false });
+      }
+      t += isLong ? step * 2 : step * (diff === 'N' && rand() < 0.35 ? 2 : 1);
+    }
+    return list;
+  }
+
+  function getTrackGeom() {
+    const bottomW = Math.min(viewW * 0.88, 520);
+    const topW = bottomW * 0.28;
+    const topY = Math.max(58, viewH * 0.08);
+    const judgeY = viewH - Math.max(76, viewH * 0.11);
+    const bottomY = judgeY + Math.max(46, viewH * 0.065);
+    return { cx: viewW / 2, topW, bottomW, topY, judgeY, bottomY };
+  }
+
+  function projectLane(lane, p) {
+    const g = getTrackGeom();
+    const ep = Math.pow(Math.max(0, p), 1.25);
+    const y = g.topY + (g.judgeY - g.topY) * ep;
+    const w = g.topW + (g.bottomW - g.topW) * ep;
+    const laneW = w / 4;
+    const x = g.cx - w / 2 + laneW * (lane + 0.5);
+    return { x, y, laneW, w };
+  }
+
+  function showJudge(text, color) {
+    judgeTextEl.textContent = text;
+    judgeTextEl.style.color = color;
+    judgeTextEl.style.opacity = '1';
+    judgeTextEl.style.transform = 'scale(1.14)';
+    judgeFadeTimer = 0.55;
+    if (combo >= 2) {
+      comboTextEl.textContent = `${combo} COMBO`;
+      comboTextEl.style.opacity = '1';
+    } else {
+      comboTextEl.style.opacity = '0';
+    }
+  }
+
+  function spawnBurst(x, y, color) {
+    for (let i = 0; i < 12; i++) {
+      const ang = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
+      const spd = 90 + Math.random() * 140;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 3 + Math.random() * 4,
+        color,
+        life: 0.35 + Math.random() * 0.2,
+        maxLife: 0.55
+      });
+    }
+  }
+
+  function updateStarBar(progress) {
+    const pct = Math.max(0, Math.min(100, (progress || 0) * 100));
+    starBarFill.style.width = `${pct}%`;
+    star1.classList.toggle('lit', pct >= 33);
+    star2.classList.toggle('lit', pct >= 66);
+    star3.classList.toggle('lit', pct >= 98);
+  }
+
+  function handleLaneDown(lane) {
+    lanePressed[lane] = true;
+    if (!playing || countdownTimer > 0) return;
+
+    const now = getPlayTime();
+    let bestNote = null;
+    let bestDiff = Infinity;
+
+    for (const n of notes) {
+      if (n.lane !== lane || n.hit || n.missed) continue;
+      const diff = Math.abs(n.time - now);
+      if (diff <= JUDGE_WINDOWS.GOOD && diff < bestDiff) {
+        bestDiff = diff;
+        bestNote = n;
+      }
+    }
+
+    if (!bestNote) return;
+
+    bestNote.hit = true;
+    if (bestNote.duration > 0) {
+      bestNote.holding = true;
+    }
+
+    const pt = projectLane(lane, 1);
+    if (bestDiff <= JUDGE_WINDOWS.PERFECT) {
+      stats.perfect++;
+      combo++;
+      score += 300 + combo * 5;
+      showJudge('PERFECT', '#f472b6');
+      spawnBurst(pt.x, pt.y, '#fde68a');
+      playHitSfx('perfect');
+    } else if (bestDiff <= JUDGE_WINDOWS.GREAT) {
+      stats.great++;
+      combo++;
+      score += 200 + combo * 3;
+      showJudge('GREAT', '#c4b5fd');
+      spawnBurst(pt.x, pt.y, LANE_COLORS[lane]);
+      playHitSfx('great');
+    } else {
+      stats.good++;
+      combo++;
+      score += 100;
+      showJudge('GOOD', '#93c5fd');
+      spawnBurst(pt.x, pt.y, '#ffffff');
+      playHitSfx('good');
+    }
+
+    if (combo > maxCombo) maxCombo = combo;
+    scoreValEl.textContent = score.toLocaleString();
+  }
+
+  function handleLaneUp(lane) {
+    lanePressed[lane] = false;
+    if (!playing) return;
+    const now = getPlayTime();
+    for (const n of notes) {
+      if (n.lane === lane && n.holding && !n.holdDone) {
+        const dtTail = (n.time + n.duration) - now;
+        if (dtTail > JUDGE_WINDOWS.GOOD) {
+          n.holding = false;
+          n.missed = true;
+          stats.miss++;
+          combo = 0;
+          showJudge('MISS', '#fb7185');
+        }
+      }
+    }
+  }
+
+  function drawBackground(dt) {
+    const t = BG_THEMES[themeIdx] || BG_THEMES[0];
+    const grad = ctx.createLinearGradient(0, 0, viewW, viewH);
+    grad.addColorStop(0, t.stops[0]);
+    grad.addColorStop(0.35, t.stops[1]);
+    grad.addColorStop(0.7, t.stops[2]);
+    grad.addColorStop(1, t.stops[3]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // 떠다니는 파스텔 보케 & 하트
+    for (const b of bokeh) {
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.y < -0.1) { b.y = 1.1; b.x = Math.random(); }
+      if (b.x < -0.1) b.x = 1.1;
+      if (b.x > 1.1) b.x = -0.1;
+
+      const x = b.x * viewW;
+      const y = b.y * viewH;
+      ctx.save();
+      ctx.globalAlpha = b.alpha;
+      ctx.fillStyle = '#ffffff';
+      if (b.heart) {
+        ctx.font = `${Math.round(b.r * 1.4)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('♥', x, y);
+      } else {
+        ctx.beginPath();
+        ctx.arc(x, y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    drawSideDecor(dt);
+
+    // 4레인 원근 트랙 (가독성 좋은 딥 퍼플 글래스)
+    const g = getTrackGeom();
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(g.cx - g.topW / 2, g.topY);
+    ctx.lineTo(g.cx + g.topW / 2, g.topY);
+    ctx.lineTo(g.cx + g.bottomW / 2, g.bottomY);
+    ctx.lineTo(g.cx - g.bottomW / 2, g.bottomY);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(46, 20, 62, 0.56)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 레인 구분선
+    for (let i = 1; i < 4; i++) {
+      const tx = g.cx - g.topW / 2 + (g.topW / 4) * i;
+      const bx = g.cx - g.bottomW / 2 + (g.bottomW / 4) * i;
+      ctx.beginPath();
+      ctx.moveTo(tx, g.topY);
+      ctx.lineTo(bx, g.bottomY);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // 눌림 빛줄기
+    for (let i = 0; i < 4; i++) {
+      if (!lanePressed[i]) continue;
+      const tx1 = g.cx - g.topW / 2 + (g.topW / 4) * i;
+      const tx2 = tx1 + g.topW / 4;
+      const bx1 = g.cx - g.bottomW / 2 + (g.bottomW / 4) * i;
+      const bx2 = bx1 + g.bottomW / 4;
+      ctx.beginPath();
+      ctx.moveTo(tx1, g.topY);
+      ctx.lineTo(tx2, g.topY);
+      ctx.lineTo(bx2, g.judgeY);
+      ctx.lineTo(bx1, g.judgeY);
+      ctx.closePath();
+      const lg = ctx.createLinearGradient(0, g.judgeY, 0, g.topY);
+      lg.addColorStop(0, LANE_BODY_COLORS[i]);
+      lg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = lg;
+      ctx.fill();
+    }
+
+    // 판정선
+    ctx.beginPath();
+    ctx.moveTo(g.cx - g.bottomW / 2, g.judgeY);
+    ctx.lineTo(g.cx + g.bottomW / 2, g.judgeY);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // 하단 키 버튼 (D F K L)
+    const btnY = g.judgeY + 8;
+    const btnH = Math.max(30, (g.bottomY - g.judgeY) - 14);
+    for (let i = 0; i < 4; i++) {
+      const lw = g.bottomW / 4;
+      const bx = g.cx - g.bottomW / 2 + lw * i + 6;
+      const bw = lw - 12;
+      ctx.fillStyle = lanePressed[i] ? LANE_COLORS[i] : 'rgba(30, 14, 46, 0.72)';
+      ctx.strokeStyle = LANE_COLORS[i];
+      ctx.lineWidth = lanePressed[i] ? 3 : 2;
+      roundRect(bx, btnY, bw, btnH, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = lanePressed[i] ? '#2e143e' : '#ffffff';
+      ctx.font = `900 ${Math.round(Math.min(18, btnH * 0.56))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(LANE_LABELS[i], bx + bw / 2, btnY + btnH / 2);
+    }
+    ctx.restore();
+  }
+
+  function drawCatNote(x, y, size, color) {
+    const w = size * 0.92;
+    const h = size * 0.52;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+
+    // 귀
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.42, -h * 0.35);
+    ctx.lineTo(-w * 0.28, -h * 0.92);
+    ctx.lineTo(-w * 0.08, -h * 0.42);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(w * 0.42, -h * 0.35);
+    ctx.lineTo(w * 0.28, -h * 0.92);
+    ctx.lineTo(w * 0.08, -h * 0.42);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // 얼굴
+    roundRect(-w / 2, -h / 2, w, h, h * 0.42);
+    ctx.fill(); ctx.stroke();
+
+    // 눈
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-w * 0.2, -h * 0.05, Math.max(2, w * 0.065), 0, Math.PI * 2);
+    ctx.arc(w * 0.2, -h * 0.05, Math.max(2, w * 0.065), 0, Math.PI * 2);
+    ctx.fill();
+
+    // 입 (w)
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(-w * 0.06, h * 0.1, w * 0.06, 0, Math.PI);
+    ctx.arc(w * 0.06, h * 0.1, w * 0.06, 0, Math.PI);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawPawNote(x, y, size, color) {
+    const r = Math.max(10, size * 0.34);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = color;
+    // 발바닥 큰 젤리
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.18, r * 0.36, r * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 발가락 젤리 3개
+    ctx.beginPath();
+    ctx.arc(-r * 0.34, -r * 0.2, r * 0.16, 0, Math.PI * 2);
+    ctx.arc(0, -r * 0.34, r * 0.16, 0, Math.PI * 2);
+    ctx.arc(r * 0.34, -r * 0.2, r * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function stopAudio() {
+    if (currentSource) {
+      try {
+        currentSource.onended = null;
+        currentSource.stop();
+      } catch (_) {}
+      currentSource = null;
+    }
+    if (currentAudioEl) {
+      try {
+        currentAudioEl.onended = null;
+        currentAudioEl.pause();
+        currentAudioEl.currentTime = 0;
+      } catch (_) {}
+      currentAudioEl = null;
+    }
+    useHtmlAudio = false;
+  }
+
+  function stopPreview() {
+    previewToken++;
+    if (previewSource) {
+      try {
+        previewSource.onended = null;
+        previewSource.stop();
+      } catch (_) {}
+      previewSource = null;
+    }
+    if (previewAudioEl) {
+      try {
+        previewAudioEl.onended = null;
+        previewAudioEl.pause();
+        previewAudioEl.currentTime = 0;
+      } catch (_) {}
+      previewAudioEl = null;
+    }
+  }
+
+  async function ensureSongBuffer(song, ac) {
+    if (song.buffer) return song.buffer;
+    if (song.url) {
+      const res = await fetch(song.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const ab = await res.arrayBuffer();
+      song.arrayBuffer = ab;
+      song.buffer = await ac.decodeAudioData(ab.slice(0));
+      song.duration = song.buffer.duration;
+      return song.buffer;
+    }
+    if (song.arrayBuffer) {
+      try {
+        song.buffer = await ac.decodeAudioData(song.arrayBuffer.slice(0));
+        song.duration = song.buffer.duration;
+        return song.buffer;
+      } catch (_) {}
+    }
+    song.buffer = createDemoBuffer(ac, song.bpm, song.duration || 45);
+    return song.buffer;
+  }
+
+  async function previewSong(song) {
+    if (!song || playing) return;
+    stopPreview();
+    const myToken = previewToken;
+
+    // 내 PC 더블클릭(file://) 환경에서는 <audio> 태그로 바로 원곡 재생 (0초부터)
+    if (window.location.protocol === 'file:' && song.url) {
+      try {
+        const audio = new Audio(song.url);
+        audio.volume = 0.7;
+        audio.currentTime = 0;
+        audio.addEventListener('loadedmetadata', () => {
+          if (myToken !== previewToken || playing) return;
+          if (audio.duration && isFinite(audio.duration)) {
+            song.duration = audio.duration;
+          }
+        });
+        audio.onended = () => {
+          if (previewAudioEl === audio) previewAudioEl = null;
+        };
+        previewAudioEl = audio;
+        audio.play().catch(() => {});
+        statusMsgEl.textContent = `♪ 재생 중: ${song.title}`;
+      } catch (err) {
+        statusMsgEl.textContent = `재생 실패: ${err.message || err}`;
+      }
+      return;
+    }
+
+    const ac = ensureAudioCtx();
+    if (!ac) return;
+    try {
+      const buffer = await ensureSongBuffer(song, ac);
+      if (myToken !== previewToken || playing) return;
+      const src = ac.createBufferSource();
+      const gain = ac.createGain();
+      src.buffer = buffer;
+      gain.gain.setValueAtTime(0.7, ac.currentTime);
+      src.connect(gain);
+      gain.connect(ac.destination);
+      src.start(0, 0);
+      src.onended = () => {
+        if (previewSource === src) previewSource = null;
+      };
+      previewSource = src;
+      statusMsgEl.textContent = `♪ 재생 중: ${song.title}`;
+    } catch (err) {
+      if (myToken === previewToken) {
+        statusMsgEl.textContent = `재생 실패: ${err.message || err}`;
+      }
+    }
+  }
+
+  function finishGame() {
+    playing = false;
+    stopAudio();
+
+    const totalNotes = Math.max(1, stats.perfect + stats.great + stats.good + stats.miss);
+    const acc = (stats.perfect + stats.great * 0.7 + stats.good * 0.4) / totalNotes;
+    const rank = acc >= 0.95 ? 'S' : acc >= 0.85 ? 'A' : acc >= 0.7 ? 'B' : acc >= 0.5 ? 'C' : 'D';
+
+    if (currentSong) {
+      const key = `best_${currentSong.id}_${activeDiff}`;
+      const prev = safeGetRecord(key);
+      if (!prev || score > prev.score) {
+        safeSaveRecord(key, { rank, score });
+      }
+    }
+
+    document.getElementById('resRank').textContent = rank;
+    document.getElementById('resTitle').textContent = currentSong ? currentSong.title : 'UNKNOWN';
+    document.getElementById('resScore').textContent = score.toLocaleString();
+    document.getElementById('resCombo').textContent = String(maxCombo);
+    document.getElementById('resPG').textContent = `${stats.perfect} / ${stats.great}`;
+    document.getElementById('resMiss').textContent = String(stats.miss);
+    document.getElementById('copyMsg').textContent = '';
+
+    hud.style.display = 'none';
+    resultOverlay.style.display = 'flex';
+  }
+
+  function backToSelect() {
+    playing = false;
+    stopAudio();
+    stopPreview();
+    hud.style.display = 'none';
+    resultOverlay.style.display = 'none';
+    startOverlay.style.display = 'flex';
+    updateDetail();
+  }
+
+  function getPlayTime() {
+    if (useHtmlAudio && currentAudioEl) {
+      return currentAudioEl.currentTime;
+    }
+    if (audioCtx) {
+      return audioCtx.currentTime - songStartCtxTime;
+    }
+    return (performance.now() - songStartPerfTime) / 1000;
+  }
+
+  function beginAudioPlayback() {
+    stopPreview();
+    stopAudio();
+    if (window.location.protocol === 'file:' && currentSong?.url) {
+      useHtmlAudio = true;
+      const audio = new Audio(currentSong.url);
+      audio.volume = 0.9;
+      audio.currentTime = 0;
+      audio.onended = () => {
+        if (playing && countdownTimer <= 0) finishGame();
+      };
+      audio.addEventListener('loadedmetadata', () => {
+        if (audio.duration && isFinite(audio.duration)) {
+          currentSong.duration = audio.duration;
+        }
+        try { audio.currentTime = 0; } catch (_) {}
+      });
+      songStartPerfTime = performance.now();
+      currentAudioEl = audio;
+      audio.play().catch((err) => {
+        statusMsgEl.textContent = `재생 실패: ${err.message || err}`;
+      });
+      return;
+    }
+
+    const ac = ensureAudioCtx();
+    if (!ac || !currentSong?.buffer) return;
+    const src = ac.createBufferSource();
+    src.buffer = currentSong.buffer;
+    src.connect(ac.destination);
+    songStartCtxTime = ac.currentTime + 0.05;
+    src.start(songStartCtxTime, 0);
+    src.onended = () => {
+      if (playing && countdownTimer <= 0) finishGame();
+    };
+    currentSource = src;
+  }
+
+  async function startGame() {
+    try {
+      stopPreview();
+      const song = getSelectedSong();
+      if (!song) {
+        statusMsgEl.textContent = '선택된 곡이 없습니다.';
+        return;
+      }
+      const isLocalStatic = window.location.protocol === 'file:' && !!song.url;
+      if (!isLocalStatic) {
+        const ac = ensureAudioCtx();
+        if (!ac) {
+          statusMsgEl.textContent = '오디오를 초기화할 수 없는 브라우저입니다.';
+          return;
+        }
+
+        if (!song.buffer) {
+          try {
+            if (song.url) statusMsgEl.textContent = '음원 불러오는 중...';
+            await ensureSongBuffer(song, ac);
+          } catch (err) {
+            statusMsgEl.textContent = `음원 로드 실패 (${song.url}): ${err.message || err}`;
+            return;
+          }
+        }
+      }
+
+      currentSong = song;
+      activeDiff = difficultyOpt === 'AUTO' ? (song.level >= 7 ? 'H' : song.level >= 4 ? 'N' : 'E') : difficultyOpt;
+      notes = generateChart(song, activeDiff);
+
+      score = 0; combo = 0; maxCombo = 0;
+      stats = { perfect: 0, great: 0, good: 0, miss: 0 };
+      particles = [];
+      lanePressed = [false, false, false, false];
+      scoreValEl.textContent = '0';
+      comboTextEl.style.opacity = '0';
+      judgeTextEl.style.opacity = '0';
+      updateStarBar(0);
+
+      stopAudio();
+      countdownTimer = 3.0; // 3초 준비 카운트다운 후 재생 시작
+      playing = true;
+      startOverlay.style.display = 'none';
+      resultOverlay.style.display = 'none';
+      hud.style.display = 'block';
+      statusMsgEl.textContent = '';
+    } catch (err) {
+      statusMsgEl.textContent = `시작 중 오류가 발생했습니다: ${err.message || err}`;
+    }
+  }
+
+  // 키보드 & 터치 입력
+  window.addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase();
+    if (startOverlay.style.display !== 'none') {
+      if (e.key === 'Enter') { e.preventDefault(); startGame(); }
+      return;
+    }
+    const idx = LANE_KEYS.indexOf(key);
+    if (idx !== -1 && !e.repeat) {
+      e.preventDefault();
+      handleLaneDown(idx);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const idx = LANE_KEYS.indexOf(e.key.toLowerCase());
+    if (idx !== -1) handleLaneUp(idx);
+  });
+
+  const touchLaneMap = new Map();
+  function laneFromX(clientX) {
+    const g = getTrackGeom();
+    const rel = (clientX - (g.cx - g.bottomW / 2)) / g.bottomW;
+    return Math.max(0, Math.min(3, Math.floor(rel * 4)));
+  }
+
+  canvas.addEventListener('touchstart', (e) => {
+    if (!playing) return;
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      const lane = laneFromX(t.clientX);
+      touchLaneMap.set(t.identifier, lane);
+      handleLaneDown(lane);
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('touchend', (e) => {
+    for (const t of e.changedTouches) {
+      const lane = touchLaneMap.get(t.identifier);
+      if (lane !== undefined) {
+        touchLaneMap.delete(t.identifier);
+        handleLaneUp(lane);
+      }
+    }
+  });
+
+  function drawSideDecor(dt) {
+    // 1) 좌우 은은한 음표(♪, ♫) & 반짝임(✦)
+    for (const fn of floatNotes) {
+      fn.y -= fn.speed * dt;
+      fn.sway += dt * 1.4;
+      if (fn.y < -0.08) {
+        fn.y = 1.08;
+        fn.xOff = 0.04 + Math.random() * 0.18;
+      }
+      const xBase = fn.side === 'left' ? viewW * fn.xOff : viewW * (1 - fn.xOff);
+      const x = xBase + Math.sin(fn.sway) * 10;
+      const y = fn.y * viewH;
+
+      ctx.save();
+      ctx.globalAlpha = fn.alpha;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 ${Math.round(fn.size)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fn.glyph, x, y);
+      ctx.restore();
+    }
+
+    // 2) 좌우 파스텔 오디오 이퀄라이저 (리듬에 맞춰 출렁임)
+    eqPhase += dt * (playing ? 7.5 : 2.8);
+    const barCount = eqBars.length;
+    const maxBarW = Math.min(viewW * 0.16, 130);
+    const barH = 11;
+    const gap = 10;
+    const totalH = barCount * (barH + gap) - gap;
+    const startY = viewH * 0.5 - totalH * 0.5;
+    const comboBoost = playing ? Math.min(0.45, combo * 0.015) : 0;
+
+    ctx.save();
+    for (let i = 0; i < barCount; i++) {
+      const target =
+        0.18 +
+        Math.abs(Math.sin(eqPhase + i * 0.65)) * (playing ? 0.52 : 0.25) +
+        Math.abs(Math.cos(eqPhase * 0.7 - i * 0.4)) * comboBoost;
+      eqBars[i] += (Math.min(1, target) - eqBars[i]) * Math.min(1, dt * 10);
+
+      const w = 16 + eqBars[i] * maxBarW;
+      const y = startY + i * (barH + gap);
+      const color = i % 2 === 0 ? 'rgba(255, 255, 255, 0.34)' : 'rgba(253, 230, 138, 0.34)';
+
+      // 왼쪽 이퀄라이저
+      ctx.fillStyle = color;
+      roundRect(14, y, w, barH, 6);
+      ctx.fill();
+
+      // 오른쪽 이퀄라이저
+      roundRect(viewW - 14 - w, y, w, barH, 6);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawNotes(now) {
+    if (now < 0) return; // 음악 시작 직전 대기 시간에는 노트를 그리지 않음
+    const travelTime = 3.4 / noteSpeed; // 오락실 표준 1배속
+
+    for (const n of notes) {
+      if (n.missed) continue;
+      if (n.hit && !n.holding) continue;
+
+      const dtHead = n.time - now;
+      if (dtHead < -JUDGE_WINDOWS.GOOD && !n.hit) {
+        n.missed = true;
+        stats.miss++;
+        combo = 0;
+        showJudge('MISS', '#fb7185');
+        continue;
+      }
+
+      const p = 1 - dtHead / travelTime;
+      if (p < 0 || (p > 1.18 && !n.holding)) continue;
+
+      const clampedP = n.holding ? 1 : Math.min(1.18, p);
+      const head = projectLane(n.lane, clampedP);
+      const color = LANE_COLORS[n.lane];
+
+      if (n.duration > 0) {
+        const dtTail = (n.time + n.duration) - now;
+        if (n.holding && dtTail > 0) {
+          // 롱노트 홀드 유지 보너스 틱
+          score += 2;
+          scoreValEl.textContent = score.toLocaleString();
+        }
+        if (dtTail <= 0) {
+          if (n.holding && !n.holdDone) {
+            n.holdDone = true;
+            n.holding = false;
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+            score += 150;
+            scoreValEl.textContent = score.toLocaleString();
+            const jpt = projectLane(n.lane, 1);
+            spawnBurst(jpt.x, jpt.y, '#fde68a');
+            showJudge('PERFECT', '#f472b6');
+            playHitSfx('perfect');
+          }
+          continue;
+        }
+        const pTail = Math.max(0, 1 - dtTail / travelTime);
+        const tail = projectLane(n.lane, pTail);
+        // 롱노트 몸통 (각 키 색상과 통일)
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(tail.x - tail.laneW * 0.32, tail.y);
+        ctx.lineTo(tail.x + tail.laneW * 0.32, tail.y);
+        ctx.lineTo(head.x + head.laneW * 0.32, head.y);
+        ctx.lineTo(head.x - head.laneW * 0.32, head.y);
+        ctx.closePath();
+        ctx.fillStyle = LANE_BODY_COLORS[n.lane];
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.fill();
+        ctx.stroke();
+
+        // 꼬리 곡선
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(tail.x + tail.laneW * 0.08, tail.y - tail.laneW * 0.14, tail.laneW * 0.12, Math.PI, Math.PI * 0.2);
+        ctx.stroke();
+        ctx.restore();
+
+        drawCatNote(head.x, head.y, head.laneW * 0.82, color);
+      } else {
+        drawPawNote(head.x, head.y, head.laneW * 0.78, color);
+      }
+    }
+  }
+
+  function drawParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    drawBackground(dt);
+
+    if (playing && countdownTimer > 0) {
+      countdownTimer -= dt;
+      const secLeft = Math.ceil(countdownTimer);
+      judgeTextEl.textContent = secLeft > 0 ? String(secLeft) : 'START!';
+      judgeTextEl.style.color = secLeft > 0 ? '#fde68a' : '#f472b6';
+      judgeTextEl.style.opacity = '1';
+      judgeTextEl.style.transform = 'scale(1.18)';
+      comboTextEl.textContent = 'READY';
+      comboTextEl.style.opacity = '0.9';
+      if (countdownTimer <= 0) {
+        countdownTimer = 0;
+        judgeFadeTimer = 0.45;
+        beginAudioPlayback();
+      }
+    } else if (playing && ((useHtmlAudio && currentAudioEl) || (audioCtx && currentSong?.buffer))) {
+      const now = getPlayTime();
+      const totalDur = useHtmlAudio
+        ? (currentAudioEl.duration && isFinite(currentAudioEl.duration) ? currentAudioEl.duration : (currentSong.duration || 90))
+        : currentSong.buffer.duration;
+      drawNotes(now);
+      updateStarBar(now / totalDur);
+    }
+
+    drawParticles(dt);
+
+    if (judgeFadeTimer > 0) {
+      judgeFadeTimer -= dt;
+      if (judgeFadeTimer <= 0) {
+        judgeTextEl.style.opacity = '0';
+      } else {
+        judgeTextEl.style.transform = 'scale(1)';
+      }
+    }
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // ==================== 이벤트 바인딩 ====================
+  startBtn.addEventListener('click', startGame);
+  document.getElementById('restartBtn').addEventListener('click', startGame);
+  document.getElementById('backBtn').addEventListener('click', backToSelect);
+  document.getElementById('resRetryBtn').addEventListener('click', startGame);
+  document.getElementById('resSelectBtn').addEventListener('click', backToSelect);
+
+  document.getElementById('resCopyBtn').addEventListener('click', () => {
+    const rank = document.getElementById('resRank').textContent;
+    const title = currentSong ? currentSong.title : 'UNKNOWN';
+    const diffLabel = activeDiff === 'E' ? 'EASY' : activeDiff === 'N' ? 'NORMAL' : 'HARD';
+    const text = [
+      `[LOVELY CAT 4K 기록 인증]`,
+      `곡명: ${title}`,
+      `난이도: ${diffLabel} | 배속: x${noteSpeed}`,
+      `랭크: ${rank} | 점수: ${score.toLocaleString()}`,
+      `최대 콤보: ${maxCombo} | P:${stats.perfect} G:${stats.great} GD:${stats.good} M:${stats.miss}`
+    ].join('\n');
+
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      document.getElementById('copyMsg').textContent = '기록이 복사되었습니다! 게시판에 붙여넣기 하세요.';
+    } catch (_) {
+      document.getElementById('copyMsg').textContent = '복사에 실패했습니다. 화면을 캡처해 주세요.';
+    }
+    document.body.removeChild(ta);
+  });
+
+  themeBtn.addEventListener('click', () => {
+    themeIdx = (themeIdx + 1) % BG_THEMES.length;
+    themeBtn.textContent = BG_THEMES[themeIdx].name;
+  });
+
+  document.querySelectorAll('#diffGroup .opt-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#diffGroup .opt-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      difficultyOpt = btn.dataset.diff;
+      updateDetail();
+    });
+  });
+
+  document.querySelectorAll('#speedGroup .opt-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#speedGroup .opt-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      noteSpeed = parseFloat(btn.dataset.speed) || 1;
+      speedBadge.textContent = `SPEED x${noteSpeed}`;
+    });
+  });
+
+  const sortBtns = {
+    diff: document.getElementById('sortDiffBtn'),
+    order: document.getElementById('sortOrderBtn'),
+    name: document.getElementById('sortNameBtn')
+  };
+  Object.entries(sortBtns).forEach(([mode, btn]) => {
+    btn.addEventListener('click', () => {
+      sortMode = mode;
+      Object.values(sortBtns).forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderSongList();
+    });
+  });
+
+  document.getElementById('clearAllBtn').addEventListener('click', () => {
+    stopPreview();
+    songs = songs.filter((s) => !!s.url);
+    selectedSongId = songs[0]?.id || null;
+    clearDB();
+    renderSongList();
+    updateDetail();
+  });
+
+  document.getElementById('audioFileInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    statusMsgEl.textContent = `음악 ${files.length}곡 불러오는 중...`;
+    try {
+      const ac = ensureAudioCtx();
+      for (const file of files) {
+        const ab = await file.arrayBuffer();
+        let duration = 90;
+        let buffer = null;
+        if (ac) {
+          try {
+            buffer = await ac.decodeAudioData(ab.slice(0));
+            duration = buffer.duration;
+          } catch (_) {}
+        }
+        const bpm = 95 + Math.floor(Math.random() * 45);
+        const level = Math.max(1, Math.min(10, Math.round((bpm - 70) / 10)));
+        const song = {
+          id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: file.name.replace(/\.[^/.]+$/, ''),
+          bpm,
+          duration,
+          level,
+          order: songs.length + 1,
+          buffer,
+          arrayBuffer: ab
+        };
+        songs.push(song);
+        selectedSongId = song.id;
+        saveSongToDB(song); // await 없이 백그라운드 저장 (file:// 멈춤 방지)
+      }
+      renderSongList();
+      updateDetail();
+      statusMsgEl.textContent = `${files.length}곡이 추가되었습니다!`;
+    } catch (err) {
+      statusMsgEl.textContent = `파일 추가 오류: ${err.message || err}`;
+    } finally {
+      e.target.value = '';
+      startBtn.disabled = false;
+    }
+  });
+
+  // ==================== 초기화 ====================
+  async function init() {
+    songs = [
+      ...STATIC_SONGS.map((s, idx) => ({
+        ...s,
+        order: idx,
+        buffer: null
+      }))
+    ];
+    selectedSongId = songs[0]?.id || null;
+    renderSongList();
+    updateDetail();
+
+    const saved = await loadSongsFromDB();
+    if (saved.length > 0) {
+      saved.forEach((s) => {
+        if (!songs.some((x) => x.id === s.id)) songs.push(s);
+      });
+      if (!selectedSongId && songs.length > 0) selectedSongId = songs[0].id;
+      renderSongList();
+      updateDetail();
+    }
+
+    lastTs = performance.now();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('load', init);
+})();
+</script>
+</body>
+</html>
