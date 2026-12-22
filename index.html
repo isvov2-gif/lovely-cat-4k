@@ -601,11 +601,10 @@
   const LANE_LABELS = ['D', 'F', 'K', 'L'];
   const LANE_COLORS = ['#ff6fb5', '#ffb86c', '#b794f4', '#63b3ed'];
   const SPEEDS = [0.5, 0.75, 1.0, 1.5, 2.0];
-  // 정박 판정 범위 및 막연타 패널티 상수
+  // 정박 판정 범위 상수 (기존 획득 점수 감점 없음)
   const JUDGE_PERFECT = 0.055;  // 정박 ±55ms (PERFECT)
   const JUDGE_GREAT = 0.105;    // 근접 ±105ms (GREAT)
   const JUDGE_MISS_ZONE = 0.175; // 105~175ms 조기/지각 입력 시 해당 노트 즉시 MISS
-  const GHOST_PENALTY = 120;    // 노트 없는 빈 레인 막연타 감점
   const THEMES = [
     { name: 'THEME 1 · PINK',   g1: '#ff7de1', g2: '#c87dff', g3: '#8eb8ff' },
     { name: 'THEME 2 · MINT',   g1: '#4fd1c5', g2: '#63b3ed', g3: '#9f7aea' },
@@ -1340,15 +1339,13 @@
       bestDiff = earliestInWindow.diff;
     }
 
-    // 노트 없는 빈 레인 막연타: 점수 차단 + 콤보 초기화 + MISS 감점
+    // 노트 없는 빈 레인 막연타: 획득 점수는 유지(감점 없음) + 콤보 초기화 + MISS 처리
     if (!best) {
       const firstNoteTime = notes.length > 0 ? notes[0].time : 1.6;
       const lastNoteTime = notes.length > 0 ? notes[notes.length - 1].endTime : 0;
       if (t >= firstNoteTime - 0.5 && t <= lastNoteTime + 0.3) {
         cntMiss += 1;
         combo = 0;
-        score = Math.max(0, score - GHOST_PENALTY);
-        hudScoreEl.textContent = score.toLocaleString();
         showJudge('miss');
         playHitSound('miss');
       } else {
