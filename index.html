@@ -601,6 +601,11 @@
   const LANE_LABELS = ['D', 'F', 'K', 'L'];
   const LANE_COLORS = ['#ff6fb5', '#ffb86c', '#b794f4', '#63b3ed'];
   const SPEEDS = [0.5, 0.75, 1.0, 1.5, 2.0];
+  // 정박 판정 범위 및 막연타 패널티 상수
+  const JUDGE_PERFECT = 0.055;  // 정박 ±55ms (PERFECT)
+  const JUDGE_GREAT = 0.105;    // 근접 ±105ms (GREAT)
+  const JUDGE_MISS_ZONE = 0.175; // 105~175ms 조기/지각 입력 시 해당 노트 즉시 MISS
+  const GHOST_PENALTY = 120;    // 노트 없는 빈 레인 막연타 감점
   const THEMES = [
     { name: 'THEME 1 · PINK',   g1: '#ff7de1', g2: '#c87dff', g3: '#8eb8ff' },
     { name: 'THEME 2 · MINT',   g1: '#4fd1c5', g2: '#63b3ed', g3: '#9f7aea' },
@@ -795,10 +800,10 @@
     if (save) safeSetRecord('lc4k_sfx_vol', sfxVolume);
   }
 
-  // 찰진 타격 효과음
+  // 찰진 타격 효과음 (빈 입력/미스는 둔탁한 소리로 구분)
   function playHitSound(kind) {
     if (sfxVolume <= 0.001) return;
-    const peak = (kind === 'miss' ? 0.08 : 0.16) * sfxVolume;
+    const peak = (kind === 'empty' ? 0.03 : kind === 'miss' ? 0.075 : 0.16) * sfxVolume;
     if (peak <= 0.0002) return;
     const ac = ensureAudioCtx();
     if (!ac) return;
@@ -806,8 +811,8 @@
       const now = ac.currentTime;
       const osc = ac.createOscillator();
       const gain = ac.createGain();
-      osc.type = kind === 'miss' ? 'sawtooth' : 'triangle';
-      const base = kind === 'perfect' ? 540 : kind === 'great' ? 400 : 120;
+      osc.type = (kind === 'miss' || kind === 'empty') ? 'sawtooth' : 'triangle';
+      const base = kind === 'perfect' ? 540 : kind === 'great' ? 400 : kind === 'empty' ? 95 : 120;
       osc.frequency.setValueAtTime(base, now);
       osc.frequency.exponentialRampToValueAtTime(base * 0.42, now + 0.065);
       gain.gain.setValueAtTime(peak, now);
@@ -1309,30 +1314,60 @@
   function handleLaneDown(lane) {
     if (lane < 0 || lane > 3) return;
     lanePressed[lane] = true;
-    laneBeam[lane] = Math.max(laneBeam[lane], 0.78);
-    laneBounce[lane] = 1;
+    laneBounce[lane] = 0.6;
 
     if (mode !== 'play') return;
     const t = getSongTime();
 
+    // 가장 가까운 미처리 노트 탐색 (GREAT 범위 안이면 먼저 온 노트 우선)
     let best = null;
     let bestDiff = 999;
+    let earliestInWindow = null;
     for (let i = 0; i < notes.length; i++) {
       const n = notes[i];
       if (n.lane !== lane || n.hit || n.missed) continue;
       const d = Math.abs(n.time - t);
-      if (d < bestDiff && d <= 0.175) {
+      if (d <= JUDGE_GREAT && !earliestInWindow) {
+        earliestInWindow = { note: n, diff: d };
+      }
+      if (d < bestDiff && d <= JUDGE_MISS_ZONE) {
         bestDiff = d;
         best = n;
       }
     }
+    if (earliestInWindow) {
+      best = earliestInWindow.note;
+      bestDiff = earliestInWindow.diff;
+    }
 
+    // 노트 없는 빈 레인 막연타: 점수 차단 + 콤보 초기화 + MISS 감점
     if (!best) {
-      playHitSound('great');
+      const firstNoteTime = notes.length > 0 ? notes[0].time : 1.6;
+      const lastNoteTime = notes.length > 0 ? notes[notes.length - 1].endTime : 0;
+      if (t >= firstNoteTime - 0.5 && t <= lastNoteTime + 0.3) {
+        cntMiss += 1;
+        combo = 0;
+        score = Math.max(0, score - GHOST_PENALTY);
+        hudScoreEl.textContent = score.toLocaleString();
+        showJudge('miss');
+        playHitSound('miss');
+      } else {
+        playHitSound('empty');
+      }
       return;
     }
 
-    const kind = bestDiff <= 0.088 ? 'perfect' : 'great';
+    // 조기/지각 막연타 구간 (105~175ms): 해당 노트를 즉시 MISS로 소멸 (0점)
+    if (bestDiff > JUDGE_GREAT) {
+      best.missed = true;
+      cntMiss += 1;
+      combo = 0;
+      showJudge('miss');
+      playHitSound('miss');
+      return;
+    }
+
+    const kind = bestDiff <= JUDGE_PERFECT ? 'perfect' : 'great';
     best.hit = true;
     if (best.type === 'hold') {
       best.holding = true;
@@ -1363,7 +1398,7 @@
       const n = notes[i];
       if (n.lane === lane && n.type === 'hold' && n.holding && !n.completed) {
         n.holding = false;
-        if (t >= n.endTime - 0.24) {
+        if (t >= n.endTime - 0.16) {
           n.completed = true;
           score += 120;
           hudScoreEl.textContent = score.toLocaleString();
@@ -1735,9 +1770,9 @@
       ctx.stroke();
     }
 
-    // 레인 빛기둥(Beam)
+    // 레인 빛기둥(Beam) - 단순 누름은 은은하게, 정박 타격 시에만 강하게 번쩍임
     for (let l = 0; l < 4; l++) {
-      if (lanePressed[l]) laneBeam[l] = Math.max(laneBeam[l], 0.58);
+      if (lanePressed[l]) laneBeam[l] = Math.max(laneBeam[l], 0.22);
       if (laneBeam[l] > 0.01) {
         const tl = tm.cx - tm.topW / 2 + (tm.topW * l) / 4;
         const tr = tm.cx - tm.topW / 2 + (tm.topW * (l + 1)) / 4;
@@ -1940,7 +1975,7 @@
       for (let i = 0; i < notes.length; i++) {
         const n = notes[i];
         if (n.type === 'tap') {
-          if (!n.hit && !n.missed && songTime > n.time + 0.21) {
+          if (!n.hit && !n.missed && songTime > n.time + JUDGE_GREAT + 0.015) {
             n.missed = true;
             cntMiss += 1;
             combo = 0;
@@ -1948,7 +1983,7 @@
             playHitSound('miss');
           }
         } else {
-          if (!n.hit && !n.missed && songTime > n.time + 0.21) {
+          if (!n.hit && !n.missed && songTime > n.time + JUDGE_GREAT + 0.015) {
             n.missed = true;
             cntMiss += 1;
             combo = 0;
